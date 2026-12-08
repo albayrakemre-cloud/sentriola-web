@@ -93,3 +93,99 @@ export function analyzeUrl(raw) {
 
   return { valid: true, ...finish(points, reasons) };
 }
+// ---------- SMS ----------
+
+function termRegex(term) {
+  const prefixOnly = term.endsWith('*');
+  const core = (prefixOnly ? term.slice(0, -1) : term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${core}${prefixOnly ? '' : '(?![\\p{L}\\p{N}])'}`, 'u');
+}
+
+function findTerm(text, terms) {
+  for (const term of terms) {
+    if (termRegex(term).test(text)) return term.replace('*', '');
+  }
+  return null;
+}
+
+const SMS_RULES = [
+  {
+    id: 'urgent',
+    points: 20,
+    label: 'Urgent or threatening wording',
+    terms: [
+      'act now', 'urgent', 'immediately', 'last chance', 'final notice',
+      'account will be blocked', 'account will be suspended', 'within 24 hours',
+      'acil*', 'hemen', 'son şans', 'son gün', 'bloke*', 'askıya*',
+    ],
+  },
+  {
+    id: 'prize',
+    points: 25,
+    label: 'Prize or money offer',
+    terms: [
+      'congratulations', 'you won', 'winner', 'prize', 'free gift', 'free',
+      'reward', 'cash', 'lottery', 'tebrikler', 'kazand*', 'ödül*', 'hediye*',
+      'çekiliş*', 'ikramiye*',
+    ],
+  },
+  {
+    id: 'secret',
+    points: 30,
+    label: 'Request for codes or personal information',
+    terms: [
+      'verification code', 'security code', 'otp', 'password', 'pin', 'cvv',
+      'card number', 'iban', 'tc kimlik', 'şifre*', 'doğrulama kod*', 'kod*',
+      'kart bilgi*',
+    ],
+  },
+];
+
+const LINK_REGEX =
+  /(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|ow\.ly|cutt\.ly|rb\.gy|shorturl\.at|buff\.ly)\/[^\s<>"']+/gi;
+
+export function extractLinks(text) {
+  const matches = text.match(LINK_REGEX) || [];
+  const cleaned = matches.map((m) => m.replace(/[.,;:!?)\]]+$/, ''));
+  return [...new Set(cleaned)];
+}
+
+export function analyzeSms(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) {
+    return { valid: false, error: 'Please enter the message text.' };
+  }
+  if (text.length > 5000) {
+    return { valid: false, error: 'The message is too long (maximum 5000 characters).' };
+  }
+
+  const lower = text.toLowerCase().replace(/i̇/g, 'i');
+  const reasons = [];
+  let points = 0;
+
+  for (const rule of SMS_RULES) {
+    const hit = findTerm(lower, rule.terms);
+    if (hit) {
+      points += rule.points;
+      reasons.push(`${rule.label} (found: "${hit}").`);
+    }
+  }
+
+  const links = extractLinks(text).map((link) => {
+    const result = analyzeUrl(link);
+    return result.valid
+      ? { url: link, score: result.score, label: result.label, reasons: result.reasons }
+      : { url: link, score: 0, label: 'Safe', reasons: ['The link could not be analysed.'] };
+  });
+
+  if (links.length) {
+    points += 20;
+    reasons.push(`The message contains a link (${links.length}).`);
+    if (links.some((l) => l.score >= 30)) {
+      points += 10;
+      reasons.push('At least one link in the message looks suspicious.');
+    }
+  }
+
+  return { valid: true, ...finish(points, reasons), links };
+}
