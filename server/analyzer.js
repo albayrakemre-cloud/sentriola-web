@@ -1,0 +1,95 @@
+export const SHORTENERS = [
+  'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'is.gd',
+  'ow.ly', 'cutt.ly', 'rb.gy', 'shorturl.at', 'buff.ly',
+];
+
+const URL_KEYWORDS = [
+  'login', 'verify', 'secure', 'bank',
+  'account', 'update', 'confirm', 'password',
+];
+
+export function labelFor(score) {
+  if (score >= 60) return 'Dangerous';
+  if (score >= 30) return 'Suspicious';
+  return 'Safe';
+}
+
+function finish(points, reasons) {
+  const score = Math.min(100, points);
+  return {
+    score,
+    label: labelFor(score),
+    reasons: reasons.length ? reasons : ['No warning signs were found.'],
+  };
+}
+
+// ---------- URL ----------
+
+function parseUrl(raw) {
+  const text = raw.trim();
+  if (!text || /\s/.test(text)) return null;
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
+  let url;
+  try {
+    url = new URL(hasScheme ? text : `http://${text}`);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  const host = url.hostname;
+  const looksLikeHost = host.includes('.') || host.startsWith('[');
+  if (!looksLikeHost) return null;
+  return { url, hasScheme, text };
+}
+
+function isIpHost(host) {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[');
+}
+
+export function analyzeUrl(raw) {
+  const parsed = parseUrl(String(raw ?? ''));
+  if (!parsed) {
+    return { valid: false, error: 'Please enter a valid link, for example https://example.com' };
+  }
+
+  const { url, hasScheme, text } = parsed;
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  const reasons = [];
+  let points = 0;
+  const add = (p, reason) => {
+    points += p;
+    reasons.push(reason);
+  };
+
+  if (hasScheme && url.protocol === 'http:') {
+    add(20, 'The link does not use HTTPS (the connection is not encrypted).');
+  }
+  if (isIpHost(host)) {
+    add(30, 'The link uses an IP address instead of a domain name.');
+  }
+  if (url.username || url.password) {
+    add(25, 'The link contains an @ sign, which can hide the real destination.');
+  }
+  if (text.length > 75) {
+    add(10, `The address is very long (${text.length} characters).`);
+  }
+
+  const lower = text.toLowerCase();
+  const found = URL_KEYWORDS.filter((k) => lower.includes(k));
+  if (found.length) {
+    add(Math.min(24, found.length * 8), `Suspicious words in the link: ${found.join(', ')}.`);
+  }
+
+  const hyphens = (host.match(/-/g) || []).length;
+  if (hyphens >= 3) {
+    add(10, `The domain contains many hyphens (${hyphens}).`);
+  }
+  if (!isIpHost(host) && host.split('.').length >= 5) {
+    add(10, 'The domain has many subdomains.');
+  }
+  if (SHORTENERS.includes(host)) {
+    add(30, `The link uses a known link shortener (${host}), so the real destination is hidden.`);
+  }
+
+  return { valid: true, ...finish(points, reasons) };
+}
