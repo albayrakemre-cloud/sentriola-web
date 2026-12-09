@@ -93,7 +93,7 @@ export function analyzeUrl(raw) {
 
   return { valid: true, ...finish(points, reasons) };
 }
-// ---------- SMS ----------
+// --------- SMS ---------
 
 function termRegex(term) {
   const prefixOnly = term.endsWith('*');
@@ -114,9 +114,9 @@ const SMS_RULES = [
     points: 20,
     label: 'Urgent or threatening wording',
     terms: [
-      'act now', 'urgent', 'immediately', 'last chance', 'final notice',
-      'account will be blocked', 'account will be suspended', 'within 24 hours',
-      'acil*', 'hemen', 'son şans', 'son gün', 'bloke*', 'askıya*',
+      'act now', 'urgent*', 'immediately', 'last chance', 'final notice',
+      'account will be blocked', 'account will be suspended', 'account has been suspended',
+      'within 24 hours', 'expires today', 'suspend*',
     ],
   },
   {
@@ -124,9 +124,8 @@ const SMS_RULES = [
     points: 25,
     label: 'Prize or money offer',
     terms: [
-      'congratulations', 'you won', 'winner', 'prize', 'free gift', 'free',
-      'reward', 'cash', 'lottery', 'tebrikler', 'kazand*', 'ödül*', 'hediye*',
-      'çekiliş*', 'ikramiye*',
+      'congratulations', 'you won', 'you have won', 'winner*', 'prize*', 'free gift',
+      'free', 'reward*', 'cash', 'lottery', 'gift card*', 'claim your',
     ],
   },
   {
@@ -134,9 +133,8 @@ const SMS_RULES = [
     points: 30,
     label: 'Request for codes or personal information',
     terms: [
-      'verification code', 'security code', 'otp', 'password', 'pin', 'cvv',
-      'card number', 'iban', 'tc kimlik', 'şifre*', 'doğrulama kod*', 'kod*',
-      'kart bilgi*',
+      'verification code*', 'security code*', 'one-time code*', 'otp', 'password*',
+      'pin', 'cvv', 'card number*', 'iban', 'social security', 'login details',
     ],
   },
 ];
