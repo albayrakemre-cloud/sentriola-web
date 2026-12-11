@@ -23,7 +23,7 @@ async function request(path, options = {}) {
   try {
     data = await res.json();
   } catch {
-    
+
   }
 
   if (!res.ok) {
@@ -47,6 +47,9 @@ export const analyzeUrl = (url) =>
 
 export const analyzeSms = (text) =>
   request('/api/analyze/sms', { method: 'POST', body: JSON.stringify({ text }) });
+
+export const reviewWithAi = (type, text, scanId, localScore) =>
+  request('/api/ai/review', { method: 'POST', body: JSON.stringify({ type, text, scanId, localScore }) });
 
 export const getHistory = () => request('/api/history');
 
