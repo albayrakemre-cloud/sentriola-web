@@ -2,15 +2,48 @@ import express from 'express';
 import { analyzeUrl, analyzeSms } from './analyzer.js';
 import { createAuth } from './auth.js';
 import { openDb } from './db.js';
+import { createRateLimiter } from './rateLimit.js';
 import { aiScoreOf, combine, createScans, makeEntry } from './scans.js';
 
-export function createApp({ db = openDb(':memory:'), gemini = null } = {}) {
+
+export function createApp({
+  db = openDb(':memory:'),
+  gemini = null,
+  limits = {},
+} = {}) {
   const app = express();
-  app.use(express.json());
+
+  app.disable('x-powered-by');
+
+
+  app.use((req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+      'Cache-Control': 'no-store',
+    });
+    next();
+  });
+
+  app.use(express.json({ limit: '10kb' }));
+
+  app.use(createRateLimiter({ max: limits.general ?? 100, message: 'Too many requests.' }));
+
+  const loginLimiter = createRateLimiter({
+    max: limits.login ?? 5,
+    message: 'Too many login attempts.',
+    keyFn: (req) => String(req.body?.username ?? '').toLowerCase() || req.ip,
+  });
+
+  const registerLimiter = createRateLimiter({
+    max: limits.register ?? 5,
+    message: 'Too many sign-ups.',
+  });
 
   const auth = createAuth(db);
   const scans = createScans(db);
-
 
   app.use((req, res, next) => {
     const header = req.headers.authorization || '';
@@ -29,14 +62,14 @@ export function createApp({ db = openDb(':memory:'), gemini = null } = {}) {
     return user ? scans.add(type, user.id, input, result) : makeEntry(type, input, result);
   }
 
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', registerLimiter, (req, res) => {
     const { username, password } = req.body ?? {};
     const result = auth.register(username, password);
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.status(201).json({ username: result.username, token: result.token });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', loginLimiter, (req, res) => {
     const { username, password } = req.body ?? {};
     const result = auth.login(username, password);
     if (!result.ok) return res.status(result.status).json({ error: result.error });
@@ -79,7 +112,7 @@ export function createApp({ db = openDb(':memory:'), gemini = null } = {}) {
     res.json({ success: true });
   });
 
-  const aiCalls = new Map(); 
+  const aiCalls = new Map(); // kullanıcı id -> son isteklerin zamanları
   app.post('/api/ai/review', requireLogin, async (req, res) => {
     if (!gemini) {
       return res.status(503).json({ error: 'AI analysis is not configured on the server.' });
@@ -115,6 +148,9 @@ export function createApp({ db = openDb(':memory:'), gemini = null } = {}) {
   });
 
   app.use((err, req, res, next) => {
+    if (err.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'Request body is too large.' });
+    }
     if (err.type === 'entity.parse.failed') {
       return res.status(400).json({ error: 'Invalid JSON in request body.' });
     }
