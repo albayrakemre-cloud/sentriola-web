@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
+// Kullanıcı adı ve şifre kuralları.
 export function validateCredentials(username, password) {
   if (typeof username !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(username)) {
     return 'Username must be 3-20 characters: letters, numbers or underscore.';
@@ -10,6 +11,7 @@ export function validateCredentials(username, password) {
   return null;
 }
 
+// Şifre asla düz metin saklanmaz. Rastgele bir "salt" ile scrypt hash'i üretilir.
 function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');
   const hash = scryptSync(password, salt, 64).toString('hex');
@@ -22,9 +24,14 @@ function verifyPassword(password, stored) {
   return timingSafeEqual(Buffer.from(hash, 'hex'), candidate);
 }
 
+// Token'ın kendisi değil, SHA-256 özeti veritabanında saklanır.
+// Veritabanı sızsa bile token'lar kullanılamaz.
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
-export function createAuth(db) {
+// Oturum 7 gün sonra kendiliğinden geçersiz olur.
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function createAuth(db, { ttlMs = SESSION_TTL_MS, now = Date.now } = {}) {
   const findUser = db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?');
   const insertUser = db.prepare(
     'INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)'
@@ -36,12 +43,16 @@ export function createAuth(db) {
   const findBySession = db.prepare(
     `SELECT u.id, u.username
        FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ?`
+      WHERE s.token_hash = ? AND s.created_at > ?`
   );
+  const deleteExpired = db.prepare('DELETE FROM sessions WHERE created_at <= ?');
+
+  const cutoff = () => new Date(now() - ttlMs).toISOString();
 
   function startSession(userId) {
     const token = randomBytes(32).toString('hex');
-    insertSession.run(hashToken(token), userId, new Date().toISOString());
+    deleteExpired.run(cutoff()); // süresi dolan oturumları temizler
+    insertSession.run(hashToken(token), userId, new Date(now()).toISOString());
     return token;
   }
 
@@ -73,8 +84,9 @@ export function createAuth(db) {
       deleteSession.run(hashToken(token));
     },
 
+    // Geçerli token için { id, username }, yoksa null döner.
     getUser(token) {
-      return token ? findBySession.get(hashToken(token)) ?? null : null;
+      return token ? findBySession.get(hashToken(token), cutoff()) ?? null : null;
     },
   };
 }
