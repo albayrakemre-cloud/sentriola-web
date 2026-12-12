@@ -102,3 +102,20 @@ test('an old database without AI columns gets them added', async () => {
   assert.ok(cols.includes('ai_score') && cols.includes('ai_verdict'));
   db.close();
 });
+
+test('history is capped per user and the oldest scans are removed first', async () => {
+  const db = openDb(':memory:');
+  const auth = createAuth(db);
+  auth.register('ali', 'secret1');
+  auth.register('veli', 'secret2');
+  const id = (n) => db.prepare('SELECT id FROM users WHERE username = ?').get(n).id;
+  const scans = createScans(db, { maxPerUser: 3 });
+  const ali = id('ali');
+  scans.add('url', id('veli'), 'veli keeps this', urlResult);
+  for (const input of ['one', 'two', 'three', 'four', 'five']) {
+    scans.add(input === 'three' ? 'sms' : 'url', ali, input, input === 'three' ? smsResult : urlResult);
+    await new Promise((r) => setTimeout(r, 3));
+  }
+  assert.deepEqual(scans.list(ali).map((e) => e.input), ['five', 'four', 'three']);
+  assert.equal(scans.list(id('veli')).length, 1); // başka kullanıcı etkilenmez
+});
