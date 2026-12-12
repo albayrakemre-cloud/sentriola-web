@@ -80,3 +80,24 @@ test('sessions survive a new auth object on the same database', () => {
   const { token } = auth.register('emre', 'secret1');
   assert.equal(createAuth(db).getUser(token).username, 'emre');
 });
+
+test('a session stops working after it expires', () => {
+  const db = openDb(':memory:');
+  let t = Date.parse('2026-12-01T10:00:00Z');
+  const auth = createAuth(db, { ttlMs: 1000, now: () => t });
+  const { token } = auth.register('emre', 'secret1');
+  t += 999;
+  assert.equal(auth.getUser(token).username, 'emre');
+  t += 2;
+  assert.equal(auth.getUser(token), null);
+});
+
+test('expired sessions are removed from the database when someone logs in', () => {
+  const db = openDb(':memory:');
+  let t = Date.parse('2026-12-01T10:00:00Z');
+  const auth = createAuth(db, { ttlMs: 1000, now: () => t });
+  auth.register('emre', 'secret1');
+  t += 5000;
+  auth.login('emre', 'secret1');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 1);
+});
