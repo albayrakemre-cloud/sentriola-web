@@ -95,15 +95,11 @@ export function analyzeUrl(raw) {
 }
 // --------- SMS ---------
 
-function termRegex(term) {
-  const prefixOnly = term.endsWith('*');
-  const core = (prefixOnly ? term.slice(0, -1) : term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\p{L}\\p{N}])${core}${prefixOnly ? '' : '(?![\\p{L}\\p{N}])'}`, 'u');
-}
-
 function findTerm(text, terms) {
   for (const term of terms) {
-    if (termRegex(term).test(text)) return term.replace('*', '');
+    const word = term.replace('*', '');
+    const end = term.endsWith('*') ? '' : '\\b';
+    if (new RegExp('\\b' + word + end).test(text)) return word;
   }
   return null;
 }
