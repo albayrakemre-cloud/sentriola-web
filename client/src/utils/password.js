@@ -8,12 +8,7 @@ const SETS = {
 const SIMILAR = 'O0oIl1|';
 
 function randomInt(max) {
-  const limit = Math.floor(0x100000000 / max) * max;
-  const buf = new Uint32Array(1);
-  do {
-    crypto.getRandomValues(buf);
-  } while (buf[0] >= limit);
-  return buf[0] % max;
+  return crypto.getRandomValues(new Uint32Array(1))[0] % max;
 }
 
 function activeSets(options) {
