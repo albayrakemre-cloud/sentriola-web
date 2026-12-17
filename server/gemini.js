@@ -16,10 +16,9 @@ function buildPrompt(kind, text) {
 }
 
 export function parseOpinion(raw) {
-  const cleaned = String(raw ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   let data;
   try {
-    data = JSON.parse(cleaned);
+    data = JSON.parse(String(raw).replace(/```json|```/g, ''));
   } catch {
     throw new Error('The AI returned an unexpected answer.');
   }
@@ -30,9 +29,7 @@ export function parseOpinion(raw) {
   return {
     verdict: data.verdict,
     riskScore: Number.isFinite(score) ? Math.min(100, Math.max(0, Math.round(score))) : null,
-    redFlags: Array.isArray(data.red_flags)
-      ? data.red_flags.filter((f) => typeof f === 'string').slice(0, 5).map((f) => f.slice(0, 200))
-      : [],
+    redFlags: Array.isArray(data.red_flags) ? data.red_flags.filter((f) => typeof f === 'string').slice(0, 5) : [],
     explanation: typeof data.explanation === 'string' ? data.explanation.slice(0, 500) : '',
   };
 }
