@@ -39,6 +39,10 @@ code { font-family: Consolas, monospace; }
 /* cards, buttons and inputs */
 .card { background: var(--box); border: 1px solid var(--line); border-radius: 4px; padding: 1rem; }
 .tool-card:hover { border-color: var(--blue); }
+.tool-action { display: inline-block; margin-top: 0.4rem; color: var(--blue); font-weight: bold; font-size: 0.9rem; }
+.accent { color: var(--blue); }
+.hero h1 { font-size: 2.4rem; }
+.hero h1 .accent { color: var(--blue); }
 .btn { cursor: pointer; font: inherit; padding: 0.4rem 0.9rem; border: 1px solid var(--line); border-radius: 4px; background: var(--box); color: var(--text); }
 .btn:hover { background: var(--line); }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -100,3 +104,18 @@ form.card .btn { margin-top: 0.75rem; }
   .row { flex-direction: column; }
   .history-item { flex-wrap: wrap; }
 }
+
+/* home: how scoring works */
+.scoring { margin-top: 2.5rem; }
+.score-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 1.2rem 0 1rem; }
+.seg { display: block; }
+.seg-safe { flex: 30; background: var(--green); }
+.seg-suspicious { flex: 30; background: var(--orange); }
+.seg-dangerous { flex: 40; background: var(--red); }
+.score-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.legend-item { display: flex; flex-direction: column; gap: 0.15rem; }
+.legend-range { font-size: 1.6rem; font-weight: bold; }
+.legend-item strong { font-size: 1.05rem; }
+.legend-safe { color: var(--green); }
+.legend-suspicious { color: var(--orange); }
+.legend-dangerous { color: var(--red); }
