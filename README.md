@@ -24,6 +24,44 @@ The rules give points (for example +20 for no HTTPS, +30 for an IP address, +20 
 - Database: SQLite (the built-in `node:sqlite`)
 - Passwords are saved only as scrypt hashes.
 
+## Project structure
+
+```text
+sentriola-web/
+├── package.json            Root scripts (install:all, dev, test)
+├── README.md
+├── .gitignore
+├── client/                 Frontend (React + Vite)
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js      Dev server and /api proxy to the backend
+│   └── src/
+│       ├── main.jsx        App entry point
+│       ├── App.jsx         Routes and shared layout
+│       ├── api.js          All calls to the backend
+│       ├── index.css       Styles and dark/light theme colors
+│       ├── pages/          Home, UrlChecker, SmsChecker, PasswordGenerator,
+│       │                   Login, History, NotFound
+│       ├── components/     Navbar, ResultCard, AiOpinion, HistoryItem,
+│       │                   RiskBadge, StrengthMeter, ThemeToggle, ProtectedRoute
+│       ├── context/        AuthContext, ThemeContext
+│       ├── hooks/          useLocalStorage
+│       └── utils/          password.js (password generator logic)
+└── server/                 Backend (Node.js + Express)
+    ├── package.json
+    ├── index.js            Starts the server
+    ├── app.js              Express app and all API routes
+    ├── analyzer.js         Rule-based scoring for links and SMS
+    ├── auth.js             Register, login, sessions, password hashing
+    ├── db.js               SQLite setup and tables
+    ├── scans.js            Scan history and score combining
+    ├── gemini.js           Google Gemini client (AI second opinion)
+    ├── rateLimit.js        Request limiter
+    └── *.test.js           Automated tests (analyzer, auth, gemini, rateLimit, scans)
+```
+
+The SQLite database file is created automatically in `server/data/` the first time the server starts.
+
 ## Run it
 
 You need Node.js 22.13 or newer.
