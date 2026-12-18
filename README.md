@@ -33,7 +33,7 @@ npm run dev
 
 Open http://localhost:5173 (the server runs on port 3001).
 
-For the AI button, copy `server/.env.example` to `server/.env` and add your Gemini key and model name. Without it the app works, only the AI button is off. The `.env` file is not uploaded to GitHub.
+For the AI button, create a file `server/.env` and add `GEMINI_API_KEY=your_key`. You can also add `GEMINI_MODEL=gemini-flash-lite-latest`; if you leave it out, a default model is used. Without a key the app works, only the AI button is off. The `.env` file is not uploaded to GitHub.
 
 ## Tests
 
