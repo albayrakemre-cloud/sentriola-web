@@ -1,5 +1,7 @@
 # Sentriola Web
 GitHub repository: https://github.com/albayrakemre-cloud/sentriola-web
+
+
 A small web app that checks links and SMS messages for phishing and also has a password generator. This is my final project for the Web Programming course.
 
 ## What it does
